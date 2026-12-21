@@ -1,9 +1,15 @@
+import {
+  GetSecretValueCommand,
+  type GetSecretValueCommandOutput,
+  SecretsManagerClient,
+} from "@aws-sdk/client-secrets-manager";
 import OpenAI from "openai";
 import { fetchWeatherApi } from "openmeteo";
 
 import systemPrompt from "./prompts/system.md";
 
 export async function handler(): Promise<{ message: string }> {
+  // grab our data
   const [weatherData, articles] = await Promise.all([
     getWeather().catch((error) => {
       console.warn("Could not load weather for the digest", error);
@@ -16,7 +22,11 @@ export async function handler(): Promise<{ message: string }> {
     }),
   ]);
 
-  return { message: await summary(weatherData, articles) };
+  // feed it to openai
+  const summary: string = await getSummary(weatherData, articles);
+
+  // send the email
+  //TODO
 }
 
 const getWeather = async () => {
@@ -78,11 +88,13 @@ const getArticles: () => Promise<string> = async () => {
   return await articles.text();
 };
 
-const summary = async (
+const getSummary = async (
   weatherData: Awaited<ReturnType<typeof getWeather>> | null,
   articles: string | null,
 ): Promise<string> => {
-  const openai = new OpenAI();
+  const openai = new OpenAI({
+    apiKey: await getOpenAiApiKey(),
+  });
 
   const response = await openai.responses.create({
     model: "gpt-6-luna",
@@ -96,4 +108,31 @@ const summary = async (
   }
 
   return markdown;
+};
+
+const getOpenAiApiKey = async (): Promise<string> => {
+  const secret_name = "crate-digest/openai";
+
+  const client = new SecretsManagerClient({
+    region: "us-east-2",
+  });
+
+  let response: GetSecretValueCommandOutput;
+
+  try {
+    response = await client.send(
+      new GetSecretValueCommand({
+        SecretId: secret_name,
+        VersionStage: "AWSCURRENT",
+      }),
+    );
+  } catch (error) {
+    throw new Error(`Could not retrieve secret ${secret_name}: ${error}`);
+  }
+
+  if (!response.SecretString) {
+    throw new Error(`Secret ${secret_name} is missing its secret value.`);
+  }
+
+  return response.SecretString;
 };
