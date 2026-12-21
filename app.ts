@@ -3,10 +3,14 @@ import {
   type GetSecretValueCommandOutput,
   SecretsManagerClient,
 } from "@aws-sdk/client-secrets-manager";
+import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
+import MarkdownIt from "markdown-it";
 import OpenAI from "openai";
 import { fetchWeatherApi } from "openmeteo";
 
 import systemPrompt from "./prompts/system.md";
+
+const markdownRenderer = new MarkdownIt({ html: false });
 
 export async function handler(): Promise<{ message: string }> {
   // grab our data
@@ -26,7 +30,8 @@ export async function handler(): Promise<{ message: string }> {
   const summary: string = await getSummary(weatherData, articles);
 
   // send the email
-  //TODO
+  await sendEmail(summary);
+  return { message: summary };
 }
 
 const getWeather = async () => {
@@ -135,4 +140,27 @@ const getOpenAiApiKey = async (): Promise<string> => {
   }
 
   return response.SecretString;
+};
+
+const sendEmail = async (markdown: string): Promise<void> => {
+  const client = new SESv2Client({ region: "us-east-2" });
+
+  const response = await client.send(
+    new SendEmailCommand({
+      FromEmailAddress: "digest@barretts.club",
+      Destination: { ToAddresses: ["contact@barretts.club"] },
+      Content: {
+        Simple: {
+          Subject: { Data: "Daily Digest" },
+          Body: {
+            // use markdown for the text version, but render it out as html for
+            // the html version
+            Text: { Data: markdown, Charset: "UTF-8" },
+            Html: { Data: markdownRenderer.render(markdown), Charset: "UTF-8" },
+          },
+        },
+      },
+    }),
+  );
+  console.log(`Message sent: ${response.MessageId}`);
 };
