@@ -19,5 +19,14 @@ Resources:
               Resource:
                 - !Sub "arn:${AWS::Partition}:ses:us-east-2:${AWS::AccountId}:identity/barretts.club"
                 - !Sub "arn:${AWS::Partition}:ses:us-east-2:${AWS::AccountId}:configuration-set/my-first-configuration-set"
+      Events:
+        DailyDigestSchedule:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: "cron(0 9 * * ? *)"
+            ScheduleExpressionTimezone: America/Chicago
+            FlexibleTimeWindow:
+              Mode: "OFF"
+            State: ENABLED
     Metadata:
       BuildMethod: makefile
