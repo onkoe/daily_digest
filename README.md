@@ -1,4 +1,4 @@
-# crate_digest
+# daily_digest
 
 My morning digest.
 
