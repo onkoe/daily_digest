@@ -6,9 +6,12 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "typescript": "6.0.3"
   },
   "dependencies": {
-    "openmeteo": "^1.2.3"
+    "openai": "^7.80.0",
+    "openmeteo": "^1.2.3",
+    "zod": "^4.6.7"
   }
 }

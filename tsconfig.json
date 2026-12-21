@@ -4,5 +4,5 @@
     "module": "NodeNext",
     "strict": true
   },
-  "include": ["app.ts"]
+  "include": ["app.ts", "assets.d.ts"]
 }
