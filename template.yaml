@@ -7,5 +7,14 @@ Resources:
       CodeUri: .
       Handler: app.handler
       Runtime: nodejs24.x
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Sub "arn:${AWS::Partition}:secretsmanager:us-east-2:${AWS::AccountId}:secret:crate-digest/openai-??????"
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: !Sub "arn:${AWS::Partition}:ses:us-east-2:${AWS::AccountId}:identity/barretts.club"
     Metadata:
       BuildMethod: makefile
