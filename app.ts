@@ -1,14 +1,22 @@
+import OpenAI from "openai";
 import { fetchWeatherApi } from "openmeteo";
 
+import systemPrompt from "./prompts/system.md";
+
 export async function handler(): Promise<{ message: string }> {
-  // grab our weather data and articles
-  const weatherData = await getWeather();
-  const articles: string = await getArticles();
+  const [weatherData, articles] = await Promise.all([
+    getWeather().catch((error) => {
+      console.warn("Could not load weather for the digest", error);
+      return null;
+    }),
 
-  // feed into openai
-  //TODO
+    getArticles().catch((error) => {
+      console.warn("Could not load articles for the digest", error);
+      return null;
+    }),
+  ]);
 
-  return { message: "Hello from crate_digest" };
+  return { message: await summary(weatherData, articles) };
 }
 
 const getWeather = async () => {
@@ -17,6 +25,7 @@ const getWeather = async () => {
     latitude: 35.4676,
     longitude: -97.5164, // oklahoma city
     hourly: "temperature_2m",
+    temperature_unit: "celsius",
     timezone: "America/Chicago",
     forecast_days: 1,
   };
@@ -27,12 +36,14 @@ const getWeather = async () => {
 
   // grab the hourly data
   const response = weatherResponses[0];
-  const hourly = response.hourly();
-  if (!hourly) {
+  const hourly = response?.hourly();
+  const temperatures = hourly?.variables(0)?.valuesArray();
+  if (!hourly || !temperatures?.some(Number.isFinite)) {
     throw new Error("No weather data returned from the Open-Meteo API...");
   }
 
   return {
+    timezone: PARAMS.timezone,
     hourly: {
       time: Array.from(
         {
@@ -41,19 +52,16 @@ const getWeather = async () => {
             hourly.interval(),
         },
         (_, i) =>
-          new Date(
-            (Number(hourly.time()) +
-              i * hourly.interval() +
-              response.utcOffsetSeconds()) *
-              1000,
-          ),
+          new Date((Number(hourly.time()) + i * hourly.interval()) * 1000),
       ),
-      temperature_2m: hourly.variables(0)?.valuesArray(),
-      relative_humidity_2m: hourly.variables(1)?.valuesArray(),
-      precipitation: hourly.variables(2)?.valuesArray(),
-      cloud_cover: hourly.variables(3)?.valuesArray(),
-      wind_speed_10m: hourly.variables(4)?.valuesArray(),
-      apparent_temperature: hourly.variables(5)?.valuesArray(),
+      temperature_2m: Array.from(temperatures, (celsius: number) => {
+        if (!Number.isFinite(celsius)) return null;
+
+        return {
+          fahrenheit: Math.round((celsius * 9) / 5 + 32),
+          celsius: Math.round(celsius),
+        };
+      }),
     },
   };
 };
@@ -68,4 +76,24 @@ const getArticles: () => Promise<string> = async () => {
   }
 
   return await articles.text();
+};
+
+const summary = async (
+  weatherData: Awaited<ReturnType<typeof getWeather>> | null,
+  articles: string | null,
+): Promise<string> => {
+  const openai = new OpenAI();
+
+  const response = await openai.responses.create({
+    model: "gpt-6-luna",
+    instructions: systemPrompt,
+    input: JSON.stringify({ weather: weatherData, hackerNewsRss: articles }),
+  });
+
+  const markdown: string = response.output_text.trim();
+  if (response.status !== "completed" || !markdown) {
+    throw new Error("OpenAI didn't return a summary!");
+  }
+
+  return markdown;
 };
