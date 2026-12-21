@@ -16,6 +16,8 @@ Resources:
               Resource: !Sub "arn:${AWS::Partition}:secretsmanager:us-east-2:${AWS::AccountId}:secret:crate-digest/openai-??????"
             - Effect: Allow
               Action: ses:SendEmail
-              Resource: !Sub "arn:${AWS::Partition}:ses:us-east-2:${AWS::AccountId}:identity/barretts.club"
+              Resource:
+                - !Sub "arn:${AWS::Partition}:ses:us-east-2:${AWS::AccountId}:identity/barretts.club"
+                - !Sub "arn:${AWS::Partition}:ses:us-east-2:${AWS::AccountId}:configuration-set/my-first-configuration-set"
     Metadata:
       BuildMethod: makefile
